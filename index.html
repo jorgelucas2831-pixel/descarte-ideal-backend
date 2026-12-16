@@ -2433,7 +2433,7 @@ function printDepositReceipt(id){
  *{box-sizing:border-box}body{font:13px Arial,Helvetica,sans-serif;color:#17221b;margin:0;padding:28px;background:#fff}
  .receipt{max-width:760px;margin:0 auto;border:1px solid #d8e1da;padding:28px}
  header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #1c6b3b;padding-bottom:16px;margin-bottom:20px}
- .brand{font-size:23px;font-weight:800;letter-spacing:.4px;color:#155b34}.brand small{display:block;font-size:10px;font-weight:500;letter-spacing:1.5px;color:#6b776f;margin-top:4px}
+ .brand{font-size:23px;font-weight:800;letter-spacing:.4px;color:#155b34}.brand small{display:block;font-size:10px;font-weight:500;letter-spacing:1.5px;color:#6b776f;margin-top:4px}.company-details{font-size:10px;line-height:1.55;font-weight:500;letter-spacing:0;color:#536157;margin-top:9px}
  .doc{text-align:right}.doc h1{font-size:17px;margin:0 0 7px;color:#155b34}.doc strong{font-size:13px}
  .meta{display:grid;grid-template-columns:1fr 1fr;gap:9px 24px;margin:16px 0 22px}.meta div{border-bottom:1px solid #edf0ed;padding:6px 0}.meta label{display:block;font-size:10px;text-transform:uppercase;color:#718077;margin-bottom:4px}
  table{width:100%;border-collapse:collapse;margin-top:12px}th{font-size:10px;text-transform:uppercase;color:#637269;background:#f2f6f3;text-align:left}th,td{padding:10px 8px;border-bottom:1px solid #e4eae5}.num{text-align:right;white-space:nowrap}
@@ -2445,7 +2445,7 @@ function printDepositReceipt(id){
  @media print{body{padding:0}.receipt{border:0;padding:0;max-width:none}.toolbar{display:none}@page{size:A4;margin:14mm}}
  @media(max-width:600px){body{padding:8px}.receipt{padding:14px}.meta{grid-template-columns:1fr}.signatures{gap:20px}}
  </style></head><body><div class="toolbar"><button onclick="window.print()">Imprimir comprovante</button><button onclick="window.close()">Fechar</button></div><main class="receipt">
- <header><div class="brand">DESCARTE IDEAL<small>GESTÃO DE MATERIAIS E RECICLÁVEIS</small></div><div class="doc"><h1>${title}</h1><strong>${safe(op.operation_number)}</strong><div style="font-size:10px;color:#68756c;margin-top:5px">Documento interno de controle</div></div></header>
+ <header><div class="brand">DESCARTE IDEAL<small>GESTÃO DE MATERIAIS E RECICLÁVEIS</small><div class="company-details">CNPJ: 41.569.785/0001-03<br>Rua Guatemalense, 400 — Jardim Meriti<br>São João de Meriti — RJ</div></div><div class="doc"><h1>${title}</h1><strong>${safe(op.operation_number)}</strong><div style="font-size:10px;color:#68756c;margin-top:5px">Documento interno de controle</div></div></header>
  <section class="meta">
  <div><label>Data da operação</label><b>${safe(fmtDate(op.operation_date))}</b></div>
  <div><label>Tipo de operação</label><b>${purchase?'Compra — entrada no estoque':'Venda — saída do estoque'}</b></div>
