@@ -805,10 +805,9 @@ body{background:linear-gradient(135deg,#f4f8ef 0%,#edf5e8 52%,#f8faf4 100%);colo
    <form id="depositOperationForm">
     <div class="formgrid section">
      <div class="field"><label for="depositOperationType">O que deseja registrar?</label><select id="depositOperationType" required><option value="purchase">Compra — entrada no estoque</option><option value="sale">Venda — saída do estoque</option></select></div>
-     <div class="field"><label for="depositMaterial">Material *</label><select id="depositMaterial" required><option value="">Carregando materiais...</option></select><button class="smallbtn" type="button" id="depositGoMaterials" style="margin-top:7px">+ Cadastrar material</button><small id="depositMaterialHelp" class="muted">Escolha o material.</small></div>
-     <div class="field"><label for="depositQuantity">Quantidade (kg) *</label><input id="depositQuantity" type="number" min="0.001" step="0.001" placeholder="Ex.: 150" required></div>
-     <div class="field"><label for="depositUnitPrice">Preço por kg (R$) *</label><input id="depositUnitPrice" type="number" min="0" step="0.0001" placeholder="Ex.: 5,00" required></div>
-     <div class="field full"><label for="depositLineTotal">Total da operação</label><input id="depositLineTotal" readonly value="R$ 0,00" style="font-size:22px;font-weight:800"></div>
+     <div class="field full"><label>Materiais da operação *</label><div id="depositItemsList" class="section" style="display:grid;gap:10px"></div><button class="btn secondary" type="button" id="depositAddItem" style="margin-top:8px">+ Adicionar material</button><small id="depositMaterialHelp" class="muted">Adicione um ou mais materiais. Cada linha terá quantidade e preço próprios.</small></div>
+     <div class="field"><label for="depositLineTotal">Total da operação</label><input id="depositLineTotal" readonly value="R$ 0,00" style="font-size:22px;font-weight:800"></div>
+     <div class="field"><label for="depositOperationDate">Data da operação *</label><input id="depositOperationDate" type="date" required></div>
     </div>
     <details class="section" style="margin:0 0 16px">
      <summary style="cursor:pointer;font-weight:700;color:var(--green);padding:8px 0">Detalhes opcionais: pagamento, pessoa e observações</summary>
@@ -821,8 +820,7 @@ body{background:linear-gradient(135deg,#f4f8ef 0%,#edf5e8 52%,#f8faf4 100%);colo
       <div class="field full"><label for="depositOperationNotes">Observações</label><textarea id="depositOperationNotes" placeholder="Ex.: placa do veículo, ticket da pesagem ou observações..."></textarea></div>
      </div>
     </details>
-    <input id="depositOperationDate" type="hidden">
-    <div class="form-actions"><button class="btn" type="submit" id="depositSubmitOperation">Registrar compra</button><button class="btn secondary" type="button" id="depositResetOperation">Limpar</button></div>
+<div class="form-actions"><button class="btn" type="submit" id="depositSubmitOperation">Registrar compra</button><button class="btn secondary" type="button" id="depositResetOperation">Limpar</button></div>
    </form>
   </div>
   <div class="card section">
@@ -2344,9 +2342,10 @@ function depositTab(tab){
 document.querySelectorAll('[data-deposit-tab]').forEach(b=>b.addEventListener('click',()=>depositTab(b.dataset.depositTab)));
 $('depositGoMaterials')?.addEventListener('click',()=>{depositTab('materials');$('depositMaterialName')?.focus();});
 function populateDepositSelects(){
- const activeMaterials=depositMaterials.filter(m=>m.active===true || m.active==='true' || m.active===1);
- const material=$('depositMaterial');if(material){const current=material.value;material.innerHTML='<option value="">'+(activeMaterials.length?'Selecione o material':'Nenhum material cadastrado — clique em + Cadastrar material')+'</option>'+activeMaterials.map(m=>`<option value="${esc(m.id)}">${esc(m.name)} (${esc(m.unit)})</option>`).join('');if(current)material.value=current;const help=$('depositMaterialHelp');if(help)help.textContent=activeMaterials.length?activeMaterials.length+' material(is) disponível(is).':'Cadastre ao menos um material para iniciar a compra ou venda.'}
- const adjust=$('depositAdjustMaterial');if(adjust){const current=adjust.value;adjust.innerHTML='<option value="">'+(activeMaterials.length?'Selecione o material':'Nenhum material ativo encontrado')+'</option>'+activeMaterials.map(m=>`<option value="${esc(m.id)}">${esc(m.name)} (${esc(m.unit)})</option>`).join('');if(current)adjust.value=current;}
+  const activeMaterials=depositMaterials.filter(m=>m.active===true || m.active==='true' || m.active===1);
+  document.querySelectorAll('.deposit-item-material').forEach(material=>{const current=material.value;material.innerHTML='<option value="">'+(activeMaterials.length?'Selecione o material':'Nenhum material cadastrado — cadastre um material primeiro')+'</option>'+activeMaterials.map(m=>`<option value="${esc(m.id)}">${esc(m.name)} (${esc(m.unit)})</option>`).join('');if(current)material.value=current});
+  const help=$('depositMaterialHelp');if(help)help.textContent=activeMaterials.length?activeMaterials.length+' material(is) disponível(is).':'Cadastre ao menos um material para iniciar a compra ou venda.';
+  const adjust=$('depositAdjustMaterial');if(adjust){const current=adjust.value;adjust.innerHTML='<option value="">'+(activeMaterials.length?'Selecione o material':'Nenhum material ativo encontrado')+'</option>'+activeMaterials.map(m=>`<option value="${esc(m.id)}">${esc(m.name)} (${esc(m.unit)})</option>`).join('');if(current)adjust.value=current;}
  const party=$('depositParty');if(party){const current=party.value;party.innerHTML='<option value="">Não informado</option>'+depositParties.filter(p=>p.active===true || p.active==='true' || p.active===1).map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');if(current)party.value=current}
 }
 // Garante que a lista esteja atualizada também quando o usuário abre o seletor.
@@ -2362,15 +2361,19 @@ function syncDepositPaymentFields(){
  $('depositFirstDueDate').required=deferred;
  $('depositInstallmentsCount').required=split;
 }
+function addDepositItemRow(item={}){
+ const list=$('depositItemsList');if(!list)return;
+ const row=document.createElement('div');row.className='deposit-item-row';row.style.cssText='display:grid;grid-template-columns:minmax(180px,2fr) minmax(110px,1fr) minmax(130px,1fr) auto;gap:8px;align-items:end;padding:12px;border:1px solid var(--line);border-radius:10px';
+ row.innerHTML='<div class="field"><label>Material *</label><select class="deposit-item-material" required></select></div><div class="field"><label>Quantidade (kg) *</label><input class="deposit-item-quantity" type="number" min="0.001" step="0.001" required></div><div class="field"><label>Preço por kg (R$) *</label><input class="deposit-item-price" type="number" min="0" step="0.0001" required></div><button class="smallbtn deposit-remove-item" type="button">Remover</button>';
+ list.appendChild(row);populateDepositSelects();row.querySelector('.deposit-item-material').value=item.material_id||'';row.querySelector('.deposit-item-quantity').value=item.quantity??'';row.querySelector('.deposit-item-price').value=item.unit_price??'';
+ row.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',updateDepositTotal));row.querySelector('.deposit-remove-item').addEventListener('click',()=>{if(list.children.length===1){row.querySelectorAll('input').forEach(x=>x.value='');row.querySelector('select').value=''}else row.remove();updateDepositTotal()});updateDepositTotal();
+}
+function readDepositItems(){return Array.from(document.querySelectorAll('#depositItemsList .deposit-item-row')).map(row=>({material_id:row.querySelector('.deposit-item-material').value,quantity:Number(row.querySelector('.deposit-item-quantity').value),unit_price:Number(row.querySelector('.deposit-item-price').value)}))}
 function resetDepositOperationForm(){
- const f=$('depositOperationForm');if(!f)return;f.reset();$('depositOperationDate').value=new Date().toISOString().slice(0,10);$('depositPaymentCondition').value='cash';$('depositPaymentMethod').value='pix';$('depositFirstDueDate').value=new Date().toISOString().slice(0,10);$('depositInstallmentsCount').value=2;$('depositLineTotal').value=money(0);$('depositSubmitOperation').textContent=$('depositOperationType').value==='purchase'?'Registrar compra':'Registrar venda';populateDepositSelects();syncDepositPaymentFields();
+ const f=$('depositOperationForm');if(!f)return;f.reset();$('depositOperationDate').value=new Date().toISOString().slice(0,10);$('depositPaymentCondition').value='cash';$('depositPaymentMethod').value='pix';$('depositFirstDueDate').value=new Date().toISOString().slice(0,10);$('depositInstallmentsCount').value=2;$('depositLineTotal').value=money(0);$('depositSubmitOperation').textContent=$('depositOperationType').value==='purchase'?'Registrar compra':'Registrar venda';$('depositItemsList').innerHTML='';addDepositItemRow();populateDepositSelects();syncDepositPaymentFields();
 }
-function updateDepositTotal(){
- const q=Number($('depositQuantity')?.value)||0,p=Number($('depositUnitPrice')?.value)||0;
- if($('depositLineTotal'))$('depositLineTotal').value=money(q*p);
-}
-$('depositQuantity')?.addEventListener('input',updateDepositTotal);
-$('depositUnitPrice')?.addEventListener('input',updateDepositTotal);
+function updateDepositTotal(){const total=readDepositItems().reduce((sum,item)=>sum+((Number(item.quantity)||0)*(Number(item.unit_price)||0)),0);if($('depositLineTotal'))$('depositLineTotal').value=money(total)}
+$('depositAddItem')?.addEventListener('click',()=>addDepositItemRow());
 $('depositOperationType')?.addEventListener('change',()=>{$('depositSubmitOperation').textContent=$('depositOperationType').value==='purchase'?'Registrar compra':'Registrar venda';updateDepositTotal()});
 $('depositPaymentCondition')?.addEventListener('change',syncDepositPaymentFields);
 syncDepositPaymentFields();
@@ -2399,8 +2402,8 @@ function renderDepositOperations(){
   return [o.operation_number,o.deposit_parties?.name,o.operation_type,materialNames,o.status].join(' ').toLowerCase().includes(q);
  });
  el.innerHTML=rows.length?rows.map(o=>{
-  const item=(o.deposit_operation_items||[])[0]||{};const type=o.operation_type==='purchase'?'Compra':'Venda';const status=o.status==='confirmed'?'Confirmada':o.status==='cancelled'?'Cancelada':'Rascunho';const cls=o.status==='confirmed'?'ok':o.status==='cancelled'?'cancelled':'pending';const conditionLabel={cash:'À vista',term:'A prazo',installment:'Parcelado'}[o.payment_condition]||'Não definido';
-  return `<tr><td><b>${esc(o.operation_number)}</b></td><td>${fmtDate(o.operation_date)}</td><td>${type}</td><td>${esc(o.deposit_parties?.name||'Não informado')}</td><td>${esc(item.deposit_materials?.name||'—')}</td><td>${kg(item.quantity||0)}</td><td>${money(item.line_total||0)}</td><td>${conditionLabel}</td><td><span class="status ${cls}">${status}</span></td><td>${o.status==='draft'?`<button class="smallbtn" onclick="confirmDepositOperation('${o.id}')">Confirmar</button>`:'—'}</td></tr>`;
+  const items=o.deposit_operation_items||[];const type=o.operation_type==='purchase'?'Compra':'Venda';const status=o.status==='confirmed'?'Confirmada':o.status==='cancelled'?'Cancelada':'Rascunho';const cls=o.status==='confirmed'?'ok':o.status==='cancelled'?'cancelled':'pending';const conditionLabel={cash:'À vista',term:'A prazo',installment:'Parcelado'}[o.payment_condition]||'Não definido';const names=items.map(i=>i.deposit_materials?.name||'Material').join(', ');const qty=items.reduce((a,i)=>a+(Number(i.quantity)||0),0);const amount=items.reduce((a,i)=>a+(Number(i.line_total)||0),0);
+  return `<tr><td><b>${esc(o.operation_number)}</b></td><td>${fmtDate(o.operation_date)}</td><td>${type}</td><td>${esc(o.deposit_parties?.name||'Não informado')}</td><td>${esc(names||'—')}</td><td>${kg(qty)}</td><td>${money(amount)}</td><td>${conditionLabel}</td><td><span class="status ${cls}">${status}</span></td><td>${o.status==='draft'? `<button class="smallbtn" onclick="confirmDepositOperation('${o.id}')">Confirmar</button>`:'—'}</td></tr>`;
  }).join(''):'<tr><td colspan="10" class="empty">Nenhuma operação encontrada. Registre uma compra ou venda acima.</td></tr>';
 }
 function renderDepositStock(){
@@ -2421,30 +2424,24 @@ function renderDepositMovements(){
 }
 $('depositOperationForm')?.addEventListener('submit',async e=>{
  e.preventDefault();if(demoMode||!supabaseClient){alert('Conecte ao Supabase para registrar operações do Depósito.');return}
- const type=$('depositOperationType').value,materialId=$('depositMaterial').value,partyId=$('depositParty').value||null,date=$('depositOperationDate').value;
- const condition=$('depositPaymentCondition').value;
- const firstDueDate=$('depositFirstDueDate').value||null;
- const installments=condition==='cash'?1:condition==='term'?1:Number($('depositInstallmentsCount').value);
- const paymentMethod=condition==='cash'?$('depositPaymentMethod').value:null;
- const quantity=Number($('depositQuantity').value),unitPrice=Number($('depositUnitPrice').value);
- if(!materialId||!date||!condition||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unitPrice)||unitPrice<0){alert('Confira material, data, condição de pagamento, quantidade e preço.');return}
+ const type=$('depositOperationType').value,partyId=$('depositParty').value||null,date=$('depositOperationDate').value,condition=$('depositPaymentCondition').value,firstDueDate=$('depositFirstDueDate').value||null,installments=condition==='cash'?1:condition==='term'?1:Number($('depositInstallmentsCount').value),paymentMethod=condition==='cash'?$ ('depositPaymentMethod').value:null,items=readDepositItems();
+ if(!date||Number.isNaN(Date.parse(date+'T12:00:00'))||!condition){alert('Confira a data da operação e a condição de pagamento.');return}
+ if(!items.length||items.some(i=>!i.material_id||!Number.isFinite(i.quantity)||i.quantity<=0||!Number.isFinite(i.unit_price)||i.unit_price<0)){alert('Confira todos os materiais: selecione o material, informe quantidade maior que zero e preço válido em cada linha.');return}
+ if(new Set(items.map(i=>i.material_id)).size!==items.length){alert('O mesmo material foi selecionado mais de uma vez. Edite a linha existente para evitar duplicidade.');return}
  if(condition!=='cash'&&!firstDueDate){alert('Informe o primeiro vencimento.');return}
  if(condition==='installment'&&(!Number.isInteger(installments)||installments<2)){alert('Informe pelo menos duas parcelas.');return}
+ const submit=$('depositSubmitOperation');submit.disabled=true;submit.textContent='Registrando...';let opId=null;
  try{
-  const {data:op,error:oe}=await supabaseClient.from('deposit_operations').insert({
-   operation_type:type,party_id:partyId,operation_date:date,status:'draft',notes:$('depositOperationNotes').value.trim()||null,
-   payment_condition:condition,first_due_date:firstDueDate,installments_count:installments,payment_method:paymentMethod
-  }).select().single();
-  if(oe)throw oe;
-  const item={operation_id:op.id,material_id:materialId,quantity,gross_weight:null,tare_weight:null,unit_price:unitPrice,notes:null};
-  const {error:ie}=await supabaseClient.from('deposit_operation_items').insert(item);
-  if(ie){await supabaseClient.from('deposit_operations').delete().eq('id',op.id);throw ie}
+  const {data:op,error:oe}=await supabaseClient.from('deposit_operations').insert({operation_type:type,party_id:partyId,operation_date:date,status:'draft',notes:$('depositOperationNotes').value.trim()||null,payment_condition:condition,first_due_date:firstDueDate,installments_count:installments,payment_method:paymentMethod}).select().single();
+  if(oe)throw new Error('Falha ao criar a operação: '+oe.message);opId=op.id;
+  const payload=items.map(i=>({operation_id:op.id,material_id:i.material_id,quantity:i.quantity,gross_weight:null,tare_weight:null,unit_price:i.unit_price,notes:null}));
+  const {error:ie}=await supabaseClient.from('deposit_operation_items').insert(payload);
+  if(ie)throw new Error('A operação foi criada, mas os materiais não foram gravados: '+ie.message+' O rascunho foi preservado para conferência.');
   const {error:confirmError}=await supabaseClient.from('deposit_operations').update({status:'confirmed'}).eq('id',op.id);
-  if(confirmError)throw new Error('A compra foi salva, mas não pôde ser confirmada: '+confirmError.message+' O rascunho ficou preservado.');
-  await Promise.all([loadDepositData(),loadDepositFinanceData()]);
-  renderDeposit();renderDepositFinance();
-  alert((type==='purchase'?'Compra':'Venda')+' registrada com sucesso! Estoque e Financeiro atualizados.');
- }catch(err){alert('Não foi possível registrar a operação: '+(err.message||err))}
+  if(confirmError)throw new Error('Os itens foram salvos, mas a confirmação falhou: '+confirmError.message+' O rascunho foi preservado.');
+  await Promise.all([loadDepositData(),loadDepositFinanceData()]);renderDeposit();renderDepositFinance();alert((type==='purchase'?'Compra':'Venda')+' registrada com sucesso! '+items.length+' material(is) processado(s). Estoque e Financeiro atualizados.');
+ }catch(err){alert('Não foi possível concluir o registro: '+(err.message||err));if(opId){await loadDepositData();renderDeposit()}}
+ finally{submit.disabled=false;submit.textContent=type==='purchase'?'Registrar compra':'Registrar venda'}
 });
 async function confirmDepositOperation(id){
  const op=depositOperations.find(x=>x.id===id);if(!op||op.status!=='draft')return;
