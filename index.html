@@ -2314,7 +2314,7 @@ async function loadDepositData(){
  const jobs=[
   ['materiais',()=>supabaseClient.from('deposit_materials').select('*').eq('active',true).order('name'),v=>depositMaterials=v],
   ['fornecedores e compradores',()=>supabaseClient.from('deposit_parties').select('*').order('name'),v=>depositParties=v],
-  ['operações',()=>supabaseClient.from('deposit_operations').select('*,deposit_parties(name),deposit_operation_items(id,material_id,quantity,unit_price,line_total,gross_weight,tare_weight,deposit_materials(name,unit))').order('operation_date',{ascending:false}),v=>depositOperations=v],
+  ['operações',()=>supabaseClient.from('deposit_operations').select('*,deposit_parties(name,document,phone,address,email),deposit_operation_items(id,material_id,quantity,unit_price,line_total,gross_weight,tare_weight,deposit_materials(name,unit))').order('operation_date',{ascending:false}),v=>depositOperations=v],
   ['estoque',()=>supabaseClient.from('deposit_stock_overview').select('*').order('material_name'),v=>depositStock=v],
   ['histórico de estoque',()=>supabaseClient.from('deposit_stock_movements').select('*,deposit_materials(name,unit),deposit_operations(operation_number,operation_type,operation_date)').order('created_at',{ascending:false}),v=>depositMovements=v]
  ];
@@ -2403,8 +2403,68 @@ function renderDepositOperations(){
  });
  el.innerHTML=rows.length?rows.map(o=>{
   const items=o.deposit_operation_items||[];const type=o.operation_type==='purchase'?'Compra':'Venda';const status=o.status==='confirmed'?'Confirmada':o.status==='cancelled'?'Cancelada':'Rascunho';const cls=o.status==='confirmed'?'ok':o.status==='cancelled'?'cancelled':'pending';const conditionLabel={cash:'À vista',term:'A prazo',installment:'Parcelado'}[o.payment_condition]||'Não definido';const names=items.map(i=>i.deposit_materials?.name||'Material').join(', ');const qty=items.reduce((a,i)=>a+(Number(i.quantity)||0),0);const amount=items.reduce((a,i)=>a+(Number(i.line_total)||0),0);
-  return `<tr><td><b>${esc(o.operation_number)}</b></td><td>${fmtDate(o.operation_date)}</td><td>${type}</td><td>${esc(o.deposit_parties?.name||'Não informado')}</td><td>${esc(names||'—')}</td><td>${kg(qty)}</td><td>${money(amount)}</td><td>${conditionLabel}</td><td><span class="status ${cls}">${status}</span></td><td>${o.status==='draft'? `<button class="smallbtn" onclick="confirmDepositOperation('${o.id}')">Confirmar</button>`:'—'}</td></tr>`;
+  return `<tr><td><b>${esc(o.operation_number)}</b></td><td>${fmtDate(o.operation_date)}</td><td>${type}</td><td>${esc(o.deposit_parties?.name||'Não informado')}</td><td>${esc(names||'—')}</td><td>${kg(qty)}</td><td>${money(amount)}</td><td>${conditionLabel}</td><td><span class="status ${cls}">${status}</span></td><td>${o.status==='draft'? `<button class="smallbtn" onclick="confirmDepositOperation('${o.id}')">Confirmar</button>`:o.status==='confirmed'? `<button class="smallbtn" onclick="printDepositReceipt('${o.id}')">Imprimir comprovante</button>`:'—'}</td></tr>`;
  }).join(''):'<tr><td colspan="10" class="empty">Nenhuma operação encontrada. Registre uma compra ou venda acima.</td></tr>';
+}
+function printDepositReceipt(id){
+ const op=depositOperations.find(x=>x.id===id);
+ if(!op||op.status!=='confirmed'){alert('O comprovante só pode ser emitido para uma operação confirmada.');return}
+ const purchase=op.operation_type==='purchase';
+ const title=purchase?'COMPROVANTE DE COMPRA':'COMPROVANTE DE VENDA';
+ const party=op.deposit_parties||{};
+ const items=op.deposit_operation_items||[];
+ const total=items.reduce((sum,item)=>sum+(Number(item.line_total)||((Number(item.quantity)||0)*(Number(item.unit_price)||0))),0);
+ const condition={cash:'À vista',term:'A prazo',installment:'Parcelado'}[op.payment_condition]||'Não informado';
+ const payment={pix:'Pix',dinheiro:'Dinheiro',transferencia:'Transferência',boleto:'Boleto',cartao:'Cartão',outro:'Outro'}[op.payment_method]||'—';
+ const safe=(value)=>esc(String(value??'—'));
+ const rows=items.map(item=>{
+  const material=item.deposit_materials||{};
+  const qty=Number(item.quantity)||0;
+  const unit=material.unit||'kg';
+  const unitPrice=Number(item.unit_price)||0;
+  const lineTotal=Number(item.line_total)||qty*unitPrice;
+  return '<tr><td>'+safe(material.name||'Material')+'</td><td class="num">'+qty.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:3})+' '+safe(unit)+'</td><td class="num">'+money(unitPrice)+'</td><td class="num">'+money(lineTotal)+'</td></tr>';
+ }).join('');
+ const notes=op.notes?'<section class="notes"><b>Observações:</b><br>'+safe(op.notes)+'</section>':'';
+ const w=window.open('','_blank','width=900,height=700');
+ if(!w){alert('O navegador bloqueou a janela de impressão. Permita pop-ups para este sistema e tente novamente.');return}
+ w.document.open();
+ w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${title} - ${safe(op.operation_number)}</title><style>
+ *{box-sizing:border-box}body{font:13px Arial,Helvetica,sans-serif;color:#17221b;margin:0;padding:28px;background:#fff}
+ .receipt{max-width:760px;margin:0 auto;border:1px solid #d8e1da;padding:28px}
+ header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #1c6b3b;padding-bottom:16px;margin-bottom:20px}
+ .brand{font-size:23px;font-weight:800;letter-spacing:.4px;color:#155b34}.brand small{display:block;font-size:10px;font-weight:500;letter-spacing:1.5px;color:#6b776f;margin-top:4px}
+ .doc{text-align:right}.doc h1{font-size:17px;margin:0 0 7px;color:#155b34}.doc strong{font-size:13px}
+ .meta{display:grid;grid-template-columns:1fr 1fr;gap:9px 24px;margin:16px 0 22px}.meta div{border-bottom:1px solid #edf0ed;padding:6px 0}.meta label{display:block;font-size:10px;text-transform:uppercase;color:#718077;margin-bottom:4px}
+ table{width:100%;border-collapse:collapse;margin-top:12px}th{font-size:10px;text-transform:uppercase;color:#637269;background:#f2f6f3;text-align:left}th,td{padding:10px 8px;border-bottom:1px solid #e4eae5}.num{text-align:right;white-space:nowrap}
+ .total{display:flex;justify-content:flex-end;align-items:center;gap:24px;margin:18px 0;font-size:13px}.total strong{font-size:23px;color:#155b34}
+ .notes{margin-top:18px;padding:12px;background:#f7f9f7;border:1px solid #e4eae5;line-height:1.5}
+ .signatures{display:grid;grid-template-columns:1fr 1fr;gap:50px;margin-top:58px;text-align:center}.signatures div{border-top:1px solid #6e786f;padding-top:8px;font-size:11px;color:#536157}
+ footer{margin-top:28px;padding-top:12px;border-top:1px solid #e2e8e3;text-align:center;font-size:10px;color:#78847c}
+ .toolbar{max-width:760px;margin:0 auto 14px;display:flex;justify-content:flex-end;gap:8px}.toolbar button{border:0;border-radius:6px;padding:10px 16px;background:#155b34;color:white;font-weight:700;cursor:pointer}.toolbar button:last-child{background:#e8eee9;color:#24402e}
+ @media print{body{padding:0}.receipt{border:0;padding:0;max-width:none}.toolbar{display:none}@page{size:A4;margin:14mm}}
+ @media(max-width:600px){body{padding:8px}.receipt{padding:14px}.meta{grid-template-columns:1fr}.signatures{gap:20px}}
+ </style></head><body><div class="toolbar"><button onclick="window.print()">Imprimir comprovante</button><button onclick="window.close()">Fechar</button></div><main class="receipt">
+ <header><div class="brand">DESCARTE IDEAL<small>GESTÃO DE MATERIAIS E RECICLÁVEIS</small></div><div class="doc"><h1>${title}</h1><strong>${safe(op.operation_number)}</strong><div style="font-size:10px;color:#68756c;margin-top:5px">Documento interno de controle</div></div></header>
+ <section class="meta">
+ <div><label>Data da operação</label><b>${safe(fmtDate(op.operation_date))}</b></div>
+ <div><label>Tipo de operação</label><b>${purchase?'Compra — entrada no estoque':'Venda — saída do estoque'}</b></div>
+ <div><label>${purchase?'Fornecedor':'Cliente / comprador'}</label><b>${safe(party.name||'Não informado')}</b></div>
+ <div><label>CPF / CNPJ</label><b>${safe(party.document||'Não informado')}</b></div>
+ <div><label>Telefone</label><b>${safe(party.phone||'Não informado')}</b></div>
+ <div><label>Endereço</label><b>${safe(party.address||'Não informado')}</b></div>
+ </section>
+ <b>Materiais da operação</b><table><thead><tr><th>Material</th><th class="num">Quantidade</th><th class="num">Valor unitário</th><th class="num">Subtotal</th></tr></thead><tbody>${rows}</tbody></table>
+ <div class="total"><span>VALOR TOTAL</span><strong>${money(total)}</strong></div>
+ <section class="meta">
+ <div><label>Condição de pagamento</label><b>${condition}</b></div>
+ <div><label>Forma de pagamento</label><b>${payment}</b></div>
+ </section>
+ ${notes}
+ <div class="signatures"><div>Responsável pela operação</div><div>${purchase?'Fornecedor / responsável pela entrega':'Cliente / responsável pelo recebimento'}</div></div>
+ <footer>Descarte Ideal • Comprovante gerado pelo sistema de gestão • Este documento é um comprovante interno da operação.</footer>
+ </main><script>window.onload=()=>{setTimeout(()=>window.print(),250)};<\/script></body></html>`);
+ w.document.close();
 }
 function renderDepositStock(){
  const el=$('depositStockTable');if(!el)return;
