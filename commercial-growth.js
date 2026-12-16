@@ -101,7 +101,7 @@ async function loadGrowthData(){
   if(sr.error)throw sr.error;if(pr.error)throw pr.error;if(or.error)throw or.error;
   const ord=await supabaseClient.from('outsourced_service_orders').select('*').order('service_date',{ascending:false});
   if(ord.error)throw ord.error;
-  segmentRows=sr.data||[];prospects=pr.data||[];proposals=or.data||[];outsourcedOrders=ord.data||[];
+  segmentRows=sr.data||[];prospects=pr.data||[];window.growthProspects=prospects;proposals=or.data||[];outsourcedOrders=ord.data||[];
   renderGrowth();
  }catch(e){notify('Módulos comerciais aguardando a migração do banco: '+(e.message||e));}
 }
