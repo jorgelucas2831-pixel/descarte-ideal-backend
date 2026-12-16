@@ -4,7 +4,7 @@
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=v=>(Number(v)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-let activities=[],persisted=[];
+let activities=[],persisted=[],contracts=[],contractPersisted=[];
 const TYPE='crm_activities';
 const today=()=>new Date().toISOString().slice(0,10);
 function inject(){
@@ -45,6 +45,19 @@ function inject(){
   <div class="card section"><div class="section-head"><h2>Histórico de relacionamento</h2><input id="crmSearch" class="search" placeholder="Buscar cliente ou conteúdo..."></div>
    <div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Cliente</th><th>Contato</th><th>Resumo</th><th>Responsável</th><th>Ações</th></tr></thead><tbody id="crmHistory"></tbody></table></div>
   </div>
+  <div class="card section"><div class="section-head"><div><div class="eyebrow">GESTÃO DE OPORTUNIDADES</div><h2>Funil comercial</h2><p class="muted">Acompanhe a evolução dos prospects e propostas sem duplicar registros.</p></div></div><div id="crmPipeline" class="grid"></div></div>
+  <div class="two section">
+   <div class="card"><div class="section-head"><div><div class="eyebrow">GESTÃO DE CONTRATOS</div><h2 id="crmContractTitle">Cadastrar contrato</h2></div><button class="smallbtn" type="button" onclick="crmContractReset()">Limpar</button></div>
+    <form id="crmContractForm"><input type="hidden" id="crmContractId"><div class="formgrid">
+     <div class="field full"><label>Cliente *</label><select id="crmContractClient" required><option value="">Selecione</option></select></div>
+     <div class="field"><label>Número do contrato *</label><input id="crmContractNumber" required></div><div class="field"><label>Objeto / serviço *</label><input id="crmContractService" required></div>
+     <div class="field"><label>Valor mensal (R$)</label><input id="crmContractValue" type="number" min="0" step="0.01" value="0"></div><div class="field"><label>Status</label><select id="crmContractStatus"><option value="active">Ativo</option><option value="pending">Aguardando assinatura</option><option value="suspended">Suspenso</option><option value="ended">Encerrado</option></select></div>
+     <div class="field"><label>Início</label><input id="crmContractStart" type="date"></div><div class="field"><label>Vencimento / renovação</label><input id="crmContractEnd" type="date"></div>
+     <div class="field full"><label>Observações</label><textarea id="crmContractNotes"></textarea></div>
+    </div><div class="form-actions"><button class="btn" type="submit">Salvar contrato</button></div></form>
+   </div>
+   <div class="card"><div class="section-head"><h2>Carteira de contratos</h2><input id="crmContractSearch" class="search" placeholder="Buscar contrato ou cliente..."></div><div class="table-wrap"><table class="table"><thead><tr><th>Contrato</th><th>Cliente</th><th>Valor mensal</th><th>Vencimento</th><th>Status</th><th>Ações</th></tr></thead><tbody id="crmContracts"></tbody></table></div></div>
+  </div>
   <div class="notice section">As interações ficam vinculadas ao cadastro do cliente ou prospect e são armazenadas no Supabase. O histórico não substitui o registro formal de propostas ou contratos.</div>
  </section>`);
 }
@@ -82,8 +95,19 @@ function edit(id){const x=activities.find(a=>a.id===id);if(!x)return;
  Object.entries(map).forEach(([el,k])=>$(el).value=x[k]??'');fillParty();$('crmParty').value=x.party_ref;$('crmFormTitle').textContent='Editar interação';$('crmForm').scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function complete(id){const x=activities.find(a=>a.id===id);if(!x)return;const old=activities.slice();x.status='done';x.updated_at=new Date().toISOString();try{await save(activities);render()}catch(e){activities=old;alert('Não foi possível atualizar: '+e.message)}}
+
+function pipelineRender(){
+ const prospects=window.growthProspects||[],proposals=window.growthProposals||[];
+ const stages=[['new','Novos leads',prospects.filter(x=>x.status==='new').length],['contacted','Em contato',prospects.filter(x=>x.status==='contacted').length],['qualified','Qualificados',prospects.filter(x=>x.status==='qualified').length],['proposal','Proposta enviada',prospects.filter(x=>x.status==='proposal').length],['negotiation','Em negociação',proposals.filter(x=>x.status==='negotiation').length],['won','Convertidos',prospects.filter(x=>x.status==='won').length]];
+ const el=$('crmPipeline');if(el)el.innerHTML=stages.map(s=>'<div class="card metric"><div class="label">'+s[1]+'</div><div class="value">'+s[2]+'</div></div>').join('');
+}
+function contractOptions(selected){return '<option value="">Selecione</option>'+(typeof state!=='undefined'?state.clients||[]:[]).map(x=>'<option value="'+esc(x.id)+'" '+(String(x.id)===String(selected)?'selected':'')+'>'+esc(x.name)+'</option>').join('')}
+function contractReset(){ $('crmContractForm')?.reset();$('crmContractId').value='';$('crmContractValue').value='0';$('crmContractStatus').value='active';$('crmContractTitle').textContent='Cadastrar contrato';$('crmContractClient').innerHTML=contractOptions('')}
+function contractEdit(id){const x=contracts.find(c=>String(c.id)===String(id));if(!x)return;const m={crmContractId:'id',crmContractClient:'client_id',crmContractNumber:'number',crmContractService:'service',crmContractValue:'monthly_value',crmContractStatus:'status',crmContractStart:'start_date',crmContractEnd:'end_date',crmContractNotes:'notes'};Object.entries(m).forEach(([k,v])=>$(k).value=x[v]??'');$('crmContractClient').innerHTML=contractOptions(x.client_id);$('crmContractTitle').textContent='Editar contrato'}
+async function contractSubmit(e){e.preventDefault();if(!supabaseClient||demoMode||!currentSession?.user?.id)return alert('Conecte-se ao sistema para salvar contratos.');const id=$('crmContractId').value||crypto.randomUUID(),x={id,client_id:$('crmContractClient').value,number:$('crmContractNumber').value.trim(),service:$('crmContractService').value.trim(),monthly_value:Number($('crmContractValue').value)||0,status:$('crmContractStatus').value,start_date:$('crmContractStart').value||null,end_date:$('crmContractEnd').value||null,notes:$('crmContractNotes').value.trim()||null,updated_at:new Date().toISOString()};if(!x.client_id||!x.number||!x.service)return alert('Preencha cliente, número e objeto do contrato.');try{const prev=contractPersisted.some(c=>String(c.id)===String(id));let q=prev?supabaseClient.from('app_records').update({data:x}).eq('record_type','crm_contracts').eq('record_id',String(id)):supabaseClient.from('app_records').insert({record_type:'crm_contracts',record_id:String(id),data:x,created_by:currentSession.user.id});const {error}=await q;if(error)throw error;await load();contractReset();alert('Contrato salvo.')}catch(err){alert('Não foi possível salvar o contrato: '+err.message)}}
+function renderContracts(){const q=($('crmContractSearch')?.value||'').toLowerCase(),rows=contracts.filter(x=>(x.number+' '+x.service+' '+partyName('client:'+x.client_id)).toLowerCase().includes(q));const label={active:'Ativo',pending:'Aguardando assinatura',suspended:'Suspenso',ended:'Encerrado'};if($('crmContracts'))$('crmContracts').innerHTML=rows.length?rows.map(x=>'<tr><td><b>'+esc(x.number)+'</b><br>'+esc(x.service)+'</td><td>'+esc(partyName('client:'+x.client_id))+'</td><td>'+money(x.monthly_value)+'</td><td>'+esc(x.end_date||'—')+'</td><td>'+esc(label[x.status]||x.status)+'</td><td><button class="smallbtn" onclick="crmContractEdit(\\''+esc(x.id)+'\\')">Editar</button></td></tr>').join(''):'<tr><td colspan="6" class="empty">Nenhum contrato cadastrado.</td></tr>'}
 function render(){
- fillParty();const now=today(),week=new Date();week.setDate(week.getDate()+7);const weekStr=week.toISOString().slice(0,10);
+ fillParty();$('crmContractClient')&&($('crmContractClient').innerHTML=contractOptions($('crmContractClient').value));pipelineRender();renderContracts();const now=today(),week=new Date();week.setDate(week.getDate()+7);const weekStr=week.toISOString().slice(0,10);
  const pending=activities.filter(x=>x.status==='open'&&x.due_date);
  const todayN=pending.filter(x=>x.due_date===now).length,late=pending.filter(x=>x.due_date<now).length,weekN=pending.filter(x=>x.due_date>=now&&x.due_date<=weekStr).length;
  [['crmTotal',activities.length],['crmToday',todayN],['crmLate',late],['crmWeek',weekN]].forEach(([id,v])=>{if($(id))$(id).textContent=v});
@@ -95,10 +119,10 @@ function render(){
 }
 async function submit(e){e.preventDefault();const x=formValue();if(!x.party_ref)return alert('Selecione um cliente ou prospect.');if(!x.contact_date||!x.summary)return alert('Preencha data e resumo do contato.');const old=activities.slice(),idx=activities.findIndex(a=>a.id===x.id);if(idx>=0)activities[idx]=x;else activities.unshift(x);try{await save(activities);reset();render();if(typeof setSyncIndicator==='function')setSyncIndicator('Histórico de relacionamento salvo.')}catch(err){activities=old;alert('Falha ao salvar relacionamento: '+(err.message||err))}}
 function init(){
- inject();reset();$('crmForm')?.addEventListener('submit',submit);$('crmFilter')?.addEventListener('change',render);$('crmSearch')?.addEventListener('input',render);
+ inject();reset();contractReset();$('crmForm')?.addEventListener('submit',submit);$('crmFilter')?.addEventListener('change',render);$('crmSearch')?.addEventListener('input',render);$('crmContractForm')?.addEventListener('submit',contractSubmit);$('crmContractSearch')?.addEventListener('input',renderContracts);
  const oldGo=window.go;if(typeof oldGo==='function'&&!oldGo.__crmWrapped){const wrapped=function(page){oldGo(page);if(page==='relacionamento'){const t=$('pageTitle');if(t)t.textContent='Relacionamento com clientes';$('crmNav')?.classList.add('active');load().catch(e=>alert('Falha ao carregar CRM: '+e.message))}else $('crmNav')?.classList.remove('active')};wrapped.__crmWrapped=true;window.go=wrapped}
  if(typeof loadFromSupabase==='function'){const oldLoad=loadFromSupabase;loadFromSupabase=async function(){await oldLoad();if($('relacionamento')?.classList.contains('active'))await load()}}
 }
-window.crmReload=()=>load().catch(e=>alert(e.message));window.crmReset=reset;window.crmEdit=edit;window.crmComplete=complete;
+window.crmReload=()=>load().catch(e=>alert(e.message));window.crmReset=reset;window.crmEdit=edit;window.crmComplete=complete;window.crmContractReset=contractReset;window.crmContractEdit=contractEdit;
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
