@@ -2410,12 +2410,12 @@ function printDepositReceipt(id){
  const op=depositOperations.find(x=>x.id===id);
  if(!op||op.status!=='confirmed'){alert('O comprovante só pode ser emitido para uma operação confirmada.');return}
  const purchase=op.operation_type==='purchase';
- const title=purchase?'COMPROVANTE DE COMPRA':'COMPROVANTE DE VENDA';
+ const title=purchase?'RECIBO DE COMPRA':'COMPROVANTE DE VENDA';
  const party=op.deposit_parties||{};
  const items=op.deposit_operation_items||[];
  const total=items.reduce((sum,item)=>sum+(Number(item.line_total)||((Number(item.quantity)||0)*(Number(item.unit_price)||0))),0);
  const condition={cash:'À vista',term:'A prazo',installment:'Parcelado'}[op.payment_condition]||'Não informado';
- const payment={pix:'Pix',dinheiro:'Dinheiro',transferencia:'Transferência',boleto:'Boleto',cartao:'Cartão',outro:'Outro'}[op.payment_method]||'—';
+ const payment={pix:'Pix',dinheiro:'Dinheiro',transferencia:'Transferência',boleto:'Boleto',cartao:'Cartão',outro:'Outro'}[op.payment_method]||'Não informado';
  const safe=(value)=>esc(String(value??'—'));
  const rows=items.map(item=>{
   const material=item.deposit_materials||{};
@@ -2425,46 +2425,39 @@ function printDepositReceipt(id){
   const lineTotal=Number(item.line_total)||qty*unitPrice;
   return '<div class="item"><b>'+safe(material.name||'Material')+'</b><div class="item-detail"><span>'+qty.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:3})+' '+safe(unit)+'</span><span>'+money(unitPrice)+' / un.</span></div><div class="item-subtotal">Subtotal: <b>'+money(lineTotal)+'</b></div></div>';
  }).join('');
- const notes=op.notes?'<section class="notes"><b>Observações:</b><br>'+safe(op.notes)+'</section>':'';
- const w=window.open('','_blank','width=900,height=700');
+ const notes=op.notes?'<section class="notes"><b>Observações:</b> '+safe(op.notes)+'</section>':'';
+ const w=window.open('','_blank','width=420,height=700');
  if(!w){alert('O navegador bloqueou a janela de impressão. Permita pop-ups para este sistema e tente novamente.');return}
  w.document.open();
- w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${title} - ${safe(op.operation_number)}</title><style>
+ w.document.write(\`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>\${title} - \${safe(op.operation_number)}</title><style>
  *{box-sizing:border-box}html,body{width:58mm;min-width:58mm;margin:0;padding:0;background:#fff;color:#111;font-family:Arial,Helvetica,sans-serif}
- body{font-size:10px;line-height:1.3;padding:3mm}
- .receipt{width:52mm;margin:0 auto;padding:0;border:0}
- header{display:block;text-align:center;border-bottom:1px dashed #222;padding-bottom:7px;margin-bottom:8px}
- .brand{font-size:16px;font-weight:900;letter-spacing:.2px;color:#111}.brand small{display:block;font-size:8px;font-weight:600;letter-spacing:.5px;color:#222;margin-top:2px}.company-details{font-size:8px;line-height:1.35;color:#222;margin-top:5px}
- .doc{text-align:center;margin-top:8px}.doc h1{font-size:11px;margin:0 0 3px;color:#111}.doc strong{font-size:11px}
+ body{font-size:10px;line-height:1.3;padding:3mm}.receipt{width:52mm;margin:0 auto;padding:0}
+ header{text-align:center;border-bottom:1px dashed #222;padding-bottom:7px;margin-bottom:8px}
+ .brand{font-size:16px;font-weight:900;letter-spacing:.2px}.brand small{display:block;font-size:8px;font-weight:600;letter-spacing:.4px;margin-top:2px}
+ .company-details{font-size:8px;line-height:1.35;margin-top:5px}.doc{text-align:center;margin-top:8px}.doc h1{font-size:12px;margin:0 0 3px}.doc strong{font-size:11px}
+ .intro{text-align:center;font-size:9px;margin:7px 0 9px;line-height:1.4}
  .meta{display:block;margin:8px 0}.meta div{border-bottom:1px dotted #aaa;padding:4px 0}.meta label{display:block;font-size:8px;text-transform:uppercase;color:#444;margin-bottom:2px}
  .items-title{font-weight:800;border-bottom:1px solid #222;padding:5px 0 3px;margin-top:7px}
- .item{padding:5px 0;border-bottom:1px dashed #bbb;overflow-wrap:anywhere}.item> b{display:block;font-size:10px}.item-detail{display:flex;justify-content:space-between;gap:4px;font-size:9px;margin-top:2px}.item-subtotal{text-align:right;font-size:9px;margin-top:2px}
- .total{display:flex;justify-content:space-between;align-items:center;gap:5px;border-top:1px solid #111;border-bottom:1px solid #111;padding:7px 0;margin:9px 0;font-size:11px;font-weight:800}.total strong{font-size:15px;color:#111;white-space:nowrap}
+ .item{padding:5px 0;border-bottom:1px dashed #bbb;overflow-wrap:anywhere}.item>b{display:block;font-size:10px}.item-detail{display:flex;justify-content:space-between;gap:4px;font-size:9px;margin-top:2px}.item-subtotal{text-align:right;font-size:9px;margin-top:2px}
+ .total{display:flex;justify-content:space-between;align-items:center;gap:5px;border-top:1px solid #111;border-bottom:1px solid #111;padding:7px 0;margin:9px 0;font-size:11px;font-weight:800}.total strong{font-size:15px;white-space:nowrap}
+ .payment{padding:5px 0;border-bottom:1px dashed #777}.payment div{margin:3px 0}.payment b{font-weight:800}
  .notes{margin-top:8px;padding:5px 0;border-top:1px dashed #777;line-height:1.35;overflow-wrap:anywhere}
- .signatures{display:block;margin-top:16px;text-align:center}.signatures div{border-top:1px solid #555;padding-top:4px;margin-top:18px;font-size:8px;color:#222}
- footer{margin-top:10px;padding-top:6px;border-top:1px dashed #777;text-align:center;font-size:7px;color:#333}
+ .signatures{margin-top:22px;text-align:center}.signatures div{border-top:1px solid #555;padding-top:4px;margin-top:20px;font-size:8px}
+ footer{margin-top:10px;padding-top:6px;border-top:1px dashed #777;text-align:center;font-size:7px}
  .toolbar{width:100%;margin:0 auto 10px;display:flex;justify-content:center;gap:6px}.toolbar button{border:0;border-radius:4px;padding:8px 12px;background:#155b34;color:white;font-weight:700;cursor:pointer}.toolbar button:last-child{background:#e8eee9;color:#24402e}
  @media print{html,body{width:58mm;min-width:58mm;margin:0!important;padding:0!important}.receipt{width:52mm;padding:0;margin:0 auto}.toolbar{display:none!important}@page{size:58mm auto;margin:0}}
- @media screen{body{width:58mm;min-width:58mm;margin:12px auto;box-shadow:0 0 8px #0002}.receipt{padding:2mm}} </style></head><body><div class="toolbar"><button onclick="window.print()">Imprimir comprovante</button><button onclick="window.close()">Fechar</button></div><main class="receipt">
- <header><div class="brand">DESCARTE IDEAL<small>GESTÃO DE MATERIAIS E RECICLÁVEIS</small><div class="company-details">CNPJ: 41.569.785/0001-03<br>Rua Guatemalense, 400 — Jardim Meriti<br>São João de Meriti — RJ</div></div><div class="doc"><h1>${title}</h1><strong>${safe(op.operation_number)}</strong><div style="font-size:10px;color:#68756c;margin-top:5px">Documento interno de controle</div></div></header>
- <section class="meta">
- <div><label>Data da operação</label><b>${safe(fmtDate(op.operation_date))}</b></div>
- <div><label>Tipo de operação</label><b>${purchase?'Compra — entrada no estoque':'Venda — saída do estoque'}</b></div>
- <div><label>${purchase?'Fornecedor':'Cliente / comprador'}</label><b>${safe(party.name||'Não informado')}</b></div>
- <div><label>CPF / CNPJ</label><b>${safe(party.document||'Não informado')}</b></div>
- <div><label>Telefone</label><b>${safe(party.phone||'Não informado')}</b></div>
- <div><label>Endereço</label><b>${safe(party.address||'Não informado')}</b></div>
- </section>
- <div class="items-title">MATERIAIS DA OPERAÇÃO</div><section class="items">${rows}</section>
- <div class="total"><span>VALOR TOTAL</span><strong>${money(total)}</strong></div>
- <section class="meta">
- <div><label>Condição de pagamento</label><b>${condition}</b></div>
- <div><label>Forma de pagamento</label><b>${payment}</b></div>
- </section>
- ${notes}
- <div class="signatures"><div>Responsável pela operação</div><div>${purchase?'Fornecedor / responsável pela entrega':'Cliente / responsável pelo recebimento'}</div></div>
- <footer>Descarte Ideal • Comprovante gerado pelo sistema de gestão • Este documento é um comprovante interno da operação.</footer>
- </main><script>window.onload=()=>{setTimeout(()=>window.print(),250)};<\/script></body></html>`);
+ @media screen{body{width:58mm;min-width:58mm;margin:12px auto;box-shadow:0 0 8px #0002}.receipt{padding:2mm}}
+ </style></head><body><div class="toolbar"><button onclick="window.print()">Imprimir</button><button onclick="window.close()">Fechar</button></div><main class="receipt">
+ <header><div class="brand">DESCARTE IDEAL<small>GESTÃO DE MATERIAIS E RECICLÁVEIS</small><div class="company-details">CNPJ: 41.569.785/0001-03<br>Rua Guatemalense, 400 — Jardim Meriti<br>São João de Meriti — RJ</div></div><div class="doc"><h1>\${title}</h1><strong>\${safe(op.operation_number)}</strong><div style="font-size:8px;margin-top:3px">\${safe(fmtDate(op.operation_date))}</div></div></header>
+ <div class="intro">\${purchase?'Recebemos os materiais descritos abaixo e registramos os respectivos pesos e valores.':'Registramos a venda dos materiais descritos abaixo, com os respectivos pesos e valores.'}</div>
+ <section class="meta"><div><label>\${purchase?'Fornecedor / vendedor':'Cliente / comprador'}</label><b>\${safe(party.name||'Não informado')}</b></div></section>
+ <div class="items-title">\${purchase?'MATERIAIS RECEBIDOS':'MATERIAIS VENDIDOS'}</div><section class="items">\${rows}</section>
+ <div class="total"><span>\${purchase?'TOTAL DA COMPRA':'TOTAL DA VENDA'}</span><strong>\${money(total)}</strong></div>
+ <section class="payment"><div><b>Condição:</b> \${condition}</div>\${op.payment_condition==='cash'?'<div><b>Forma de pagamento:</b> '+payment+'</div>':''}</section>
+ \${notes}
+ <div class="signatures"><div>\${purchase?'Assinatura do vendedor / fornecedor':'Assinatura do cliente / comprador'}</div><div>Responsável — Descarte Ideal</div></div>
+ <footer>Documento de registro da operação. A condição de pagamento está indicada acima.<br>Descarte Ideal • Obrigado pela parceria!</footer>
+ </main><script>window.onload=()=>{setTimeout(()=>window.print(),250)};<\/script></body></html>\`);
  w.document.close();
 }
 function renderDepositStock(){
