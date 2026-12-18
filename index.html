@@ -226,6 +226,46 @@ body{background:linear-gradient(135deg,#f4f6f2 0%,#eef3ed 52%,#f8f8f5 100%)}
 input:focus,select:focus,textarea:focus{border-color:#83a991!important;box-shadow:0 0 0 3px rgba(75,130,96,.12)!important;outline:0}
 </style>
 
+
+<style id="descarte-ideal-module-accents">
+/* Identidade visual por área: acentos discretos, sem alterar a hierarquia do sistema. */
+:root{
+ --module-commercial:#668b78;--module-finance:#6c8798;
+ --module-deposit:#82966f;--module-fleet:#718d91;
+}
+#clientes,#propostas,#relatorios,#prospeccao,#inteligencia{border-top:2px solid rgba(102,139,120,.24)}
+#clientes .section-head h2,#propostas .section-head h2{color:#365d49}
+#clientes .card.metric,#propostas .card.metric,#relatorios .card.metric{
+ background:linear-gradient(145deg,#f2f6f2 0%,#fff 72%);border-color:#e0e9e1
+}
+#clientes .btn:not(.secondary),#propostas .btn:not(.secondary){
+ background:#527b64;border-color:#527b64
+}
+#financeiro,#faturamento,#caixa{border-top:2px solid rgba(108,135,152,.28)}
+#financeiro .notice,#faturamento .notice,#caixa .notice{
+ background:#f1f5f7;border-color:#dce6eb;color:#405967
+}
+#financeiro .card.metric,#faturamento .card.metric,#caixa .card.metric{
+ background:linear-gradient(145deg,#f1f5f7 0%,#fff 72%);border-color:#dfe8ec
+}
+#financeiro .section-head h2,#faturamento .section-head h2,#caixa .section-head h2{color:#456779}
+#financeiro .subtab.active{background:#e8f0f3;border-color:#cfdee5;color:#456779}
+#deposito{border-top:2px solid rgba(130,150,111,.30)}
+#deposito>.notice{background:#f2f5ee;border-color:#dfe7d8;color:#52634a}
+#deposito .card.metric{background:linear-gradient(145deg,#f3f6ef 0%,#fff 72%);border-color:#e1e8da}
+#deposito .section-head h2{color:#586e4d}
+#deposito .btn:not(.secondary){background:#71875f;border-color:#71875f}
+#frota,#coletas{border-top:2px solid rgba(113,141,145,.30)}
+#frota .card.metric,#coletas .card.metric{
+ background:linear-gradient(145deg,#f0f5f5 0%,#fff 72%);border-color:#dce7e7
+}
+#frota .section-head h2,#coletas .section-head h2{color:#4b6c70}
+#frota .notice,#coletas .notice{background:#f0f5f5;border-color:#dce7e7;color:#4d6668}
+#frota .btn:not(.secondary){background:#5e7f82;border-color:#5e7f82}
+#clientes .btn:not(.secondary):hover,#propostas .btn:not(.secondary):hover{background:#426a54}
+#deposito .btn:not(.secondary):hover{background:#60764f}
+#frota .btn:not(.secondary):hover{background:#4e7073}
+</style>
 </head>
 <body>
 <div id="connectionGate"><div class="gate-card">
