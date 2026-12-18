@@ -2489,8 +2489,30 @@ function renderDepositOperations(){
  });
  el.innerHTML=rows.length?rows.map(o=>{
   const items=o.deposit_operation_items||[];const type=o.operation_type==='purchase'?'Compra':'Venda';const status=o.status==='confirmed'?'Confirmada':o.status==='cancelled'?'Cancelada':'Rascunho';const cls=o.status==='confirmed'?'ok':o.status==='cancelled'?'cancelled':'pending';const conditionLabel={cash:'À vista',term:'A prazo',installment:'Parcelado'}[o.payment_condition]||'Não definido';const names=items.map(i=>i.deposit_materials?.name||'Material').join(', ');const qty=items.reduce((a,i)=>a+(Number(i.quantity)||0),0);const amount=items.reduce((a,i)=>a+(Number(i.line_total)||0),0);
-  return `<tr><td><b>${esc(o.operation_number)}</b></td><td>${fmtDate(o.operation_date)}</td><td>${type}</td><td>${esc(o.deposit_parties?.name||'Não informado')}</td><td>${esc(names||'—')}</td><td>${kg(qty)}</td><td>${money(amount)}</td><td>${conditionLabel}</td><td><span class="status ${cls}">${status}</span></td><td>${o.status==='draft'? `<button class="smallbtn" onclick="confirmDepositOperation('${o.id}')">Confirmar</button>`:o.status==='confirmed'? `<button class="smallbtn" onclick="printDepositReceipt('${o.id}')">Imprimir comprovante</button>`:'—'}</td></tr>`;
+  const actions=o.status==='draft'? `<button class="smallbtn" onclick="confirmDepositOperation('${o.id}')">Confirmar</button>`:o.status==='confirmed'? `<button class="smallbtn" onclick="printDepositReceipt('${o.id}')">Comprovante</button>${currentProfile?.role==='administrador'? ` <button class="smallbtn danger" onclick="cancelDepositOperation('${o.id}')">Cancelar</button>`:''}`:'—';
+  return `<tr><td><b>${esc(o.operation_number)}</b></td><td>${fmtDate(o.operation_date)}</td><td>${type}</td><td>${esc(o.deposit_parties?.name||'Não informado')}</td><td>${esc(names||'—')}</td><td>${kg(qty)}</td><td>${money(amount)}</td><td>${conditionLabel}</td><td><span class="status ${cls}">${status}</span></td><td>${actions}</td></tr>`;
  }).join(''):'<tr><td colspan="10" class="empty">Nenhuma operação encontrada. Registre uma compra ou venda acima.</td></tr>';
+}
+async function cancelDepositOperation(id){
+ const op=depositOperations.find(item=>item.id===id);
+ if(!op||op.status!=='confirmed'){alert('Somente operações confirmadas podem ser canceladas.');return}
+ if(currentProfile?.role!=='administrador'){alert('Somente administradores podem cancelar operações confirmadas.');return}
+ const reason=prompt('Informe o motivo do cancelamento da operação '+op.operation_number+' (mínimo de 5 caracteres):');
+ if(reason===null)return;
+ if(reason.trim().length<5){alert('Informe um motivo com pelo menos 5 caracteres.');return}
+ const total=(op.deposit_operation_items||[]).reduce((sum,item)=>sum+(Number(item.line_total)||0),0);
+ const details=(op.deposit_operation_items||[]).map(item=>'• '+(item.deposit_materials?.name||'Material')+': '+kg(Number(item.quantity)||0)).join('\\n');
+ const confirmation='CONFIRMAR CANCELAMENTO\\n\\nOperação: '+op.operation_number+'\\nValor: '+money(total)+'\\nItens:\\n'+details+'\\n\\nO sistema vai estornar o estoque e cancelar o lançamento financeiro vinculado. O histórico será preservado.\\n\\nDeseja continuar?';
+ if(!confirm(confirmation))return;
+ try{
+  const {data,error}=await supabaseClient.rpc('cancel_deposit_operation',{p_operation_id:id,p_reason:reason.trim()});
+  if(error)throw error;
+  await Promise.all([loadDepositData(),loadDepositFinanceData()]);
+  renderDepositOperations();renderDepositStock();renderDepositMovements();renderDepositFinance();
+  alert('Operação '+(data?.operation_number||op.operation_number)+' cancelada. Estoque e financeiro foram estornados.');
+ }catch(err){
+  alert('Não foi possível cancelar a operação: '+(err.message||err));
+ }
 }
 function printDepositReceipt(id){
  const op=depositOperations.find(x=>x.id===id);
