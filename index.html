@@ -2501,8 +2501,8 @@ async function cancelDepositOperation(id){
  if(reason===null)return;
  if(reason.trim().length<5){alert('Informe um motivo com pelo menos 5 caracteres.');return}
  const total=(op.deposit_operation_items||[]).reduce((sum,item)=>sum+(Number(item.line_total)||0),0);
- const details=(op.deposit_operation_items||[]).map(item=>'• '+(item.deposit_materials?.name||'Material')+': '+kg(Number(item.quantity)||0)).join('\\n');
- const confirmation='CONFIRMAR CANCELAMENTO\\n\\nOperação: '+op.operation_number+'\\nValor: '+money(total)+'\\nItens:\\n'+details+'\\n\\nO sistema vai estornar o estoque e cancelar o lançamento financeiro vinculado. O histórico será preservado.\\n\\nDeseja continuar?';
+ const details=(op.deposit_operation_items||[]).map(item=>'• '+(item.deposit_materials?.name||'Material')+': '+kg(Number(item.quantity)||0)).join('\n');
+ const confirmation='CONFIRMAR CANCELAMENTO\n\nOperação: '+op.operation_number+'\nValor: '+money(total)+'\nItens:\n'+details+'\n\nO sistema vai estornar o estoque e cancelar o lançamento financeiro vinculado. O histórico será preservado.\n\nDeseja continuar?';
  if(!confirm(confirmation))return;
  try{
   const {data,error}=await supabaseClient.rpc('cancel_deposit_operation',{p_operation_id:id,p_reason:reason.trim()});
