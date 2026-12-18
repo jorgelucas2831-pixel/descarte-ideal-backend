@@ -266,6 +266,15 @@ input:focus,select:focus,textarea:focus{border-color:#83a991!important;box-shado
 #deposito .btn:not(.secondary):hover{background:#60764f}
 #frota .btn:not(.secondary):hover{background:#4e7073}
 </style>
+<style id="descarte-ideal-deposit-line-values">
+.deposit-item-total{white-space:nowrap}
+@media(max-width:760px){
+ #depositItemsList .deposit-item-row{grid-template-columns:1fr 1fr!important}
+ #depositItemsList .deposit-item-row>.field:first-child{grid-column:1/-1}
+ #depositItemsList .deposit-item-row>.deposit-item-total-wrap{grid-column:1}
+ #depositItemsList .deposit-item-row>.deposit-remove-item{min-height:40px}
+}
+</style>
 </head>
 <body>
 <div id="connectionGate"><div class="gate-card">
@@ -2440,8 +2449,8 @@ function syncDepositPaymentFields(){
 }
 function addDepositItemRow(item={}){
  const list=$('depositItemsList');if(!list)return;
- const row=document.createElement('div');row.className='deposit-item-row';row.style.cssText='display:grid;grid-template-columns:minmax(180px,2fr) minmax(110px,1fr) minmax(130px,1fr) auto;gap:8px;align-items:end;padding:12px;border:1px solid var(--line);border-radius:10px';
- row.innerHTML='<div class="field"><label>Material *</label><select class="deposit-item-material" required></select></div><div class="field"><label>Quantidade (kg) *</label><input class="deposit-item-quantity" type="number" min="0.001" step="0.001" required></div><div class="field"><label>Preço por kg (R$) *</label><input class="deposit-item-price" type="number" min="0" step="0.0001" required></div><button class="smallbtn deposit-remove-item" type="button">Remover</button>';
+ const row=document.createElement('div');row.className='deposit-item-row';row.style.cssText='display:grid;grid-template-columns:minmax(180px,2fr) minmax(110px,1fr) minmax(130px,1fr) minmax(140px,1fr) auto;gap:8px;align-items:end;padding:12px;border:1px solid var(--line);border-radius:10px';
+ row.innerHTML='<div class="field"><label>Material *</label><select class="deposit-item-material" required></select></div><div class="field"><label>Quantidade (kg) *</label><input class="deposit-item-quantity" type="number" min="0.001" step="0.001" required></div><div class="field"><label>Preço por kg (R$) *</label><input class="deposit-item-price" type="number" min="0" step="0.0001" required></div><div class="field deposit-item-total-wrap"><label>Valor deste material</label><output class="deposit-item-total" style="display:block;min-height:40px;padding:10px 12px;border:1px solid #dfe8df;border-radius:8px;background:#f2f6f2;color:#315f40;font-weight:800">R$ 0,00</output></div><button class="smallbtn deposit-remove-item" type="button">Remover</button>';
  list.appendChild(row);populateDepositSelects();row.querySelector('.deposit-item-material').value=item.material_id||'';row.querySelector('.deposit-item-quantity').value=item.quantity??'';row.querySelector('.deposit-item-price').value=item.unit_price??'';
  row.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',updateDepositTotal));row.querySelector('.deposit-remove-item').addEventListener('click',()=>{if(list.children.length===1){row.querySelectorAll('input').forEach(x=>x.value='');row.querySelector('select').value=''}else row.remove();updateDepositTotal()});updateDepositTotal();
 }
@@ -2449,7 +2458,7 @@ function readDepositItems(){return Array.from(document.querySelectorAll('#deposi
 function resetDepositOperationForm(){
  const f=$('depositOperationForm');if(!f)return;f.reset();$('depositOperationDate').value=new Date().toISOString().slice(0,10);$('depositPaymentCondition').value='cash';$('depositPaymentMethod').value='pix';$('depositFirstDueDate').value=new Date().toISOString().slice(0,10);$('depositInstallmentsCount').value=2;$('depositLineTotal').value=money(0);$('depositSubmitOperation').textContent=$('depositOperationType').value==='purchase'?'Registrar compra':'Registrar venda';$('depositItemsList').innerHTML='';addDepositItemRow();populateDepositSelects();syncDepositPaymentFields();
 }
-function updateDepositTotal(){const total=readDepositItems().reduce((sum,item)=>sum+((Number(item.quantity)||0)*(Number(item.unit_price)||0)),0);if($('depositLineTotal'))$('depositLineTotal').value=money(total)}
+function updateDepositTotal(){let total=0;document.querySelectorAll('#depositItemsList .deposit-item-row').forEach(row=>{const quantity=Number(row.querySelector('.deposit-item-quantity')?.value)||0;const price=Number(row.querySelector('.deposit-item-price')?.value)||0;const lineTotal=quantity*price;total+=lineTotal;const output=row.querySelector('.deposit-item-total');if(output)output.textContent=money(lineTotal)});if($('depositLineTotal'))$('depositLineTotal').value=money(total)}
 $('depositAddItem')?.addEventListener('click',()=>addDepositItemRow());
 $('depositOperationType')?.addEventListener('change',()=>{$('depositSubmitOperation').textContent=$('depositOperationType').value==='purchase'?'Registrar compra':'Registrar venda';updateDepositTotal()});
 $('depositPaymentCondition')?.addEventListener('change',syncDepositPaymentFields);
